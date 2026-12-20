@@ -2,7 +2,7 @@ export default function ChatPane() {
   return (
     <section
       aria-labelledby="chat-pane-title"
-      className="flex min-w-0 flex-col border-t border-line bg-panel lg:border-t-0 lg:border-l"
+      className="flex min-w-0 flex-col border-t border-line bg-panel lg:border-t-0"
     >
       <header className="flex min-h-14 items-center border-b border-line px-5">
         <h2 id="chat-pane-title" className="text-base font-semibold">Q&amp;A</h2>

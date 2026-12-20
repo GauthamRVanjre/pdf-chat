@@ -1,13 +1,41 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import ChatPane from './components/ChatPane'
 import PdfPane from './components/PdfPane'
-import { DEFAULT_PDF_PANE_PERCENT } from './constants'
-
-const paneStyle = {
-  '--pdf-pane-width': `${DEFAULT_PDF_PANE_PERCENT}%`,
-} as CSSProperties
+import SplitDivider from './components/SplitDivider'
+import {
+  DEFAULT_PDF_PANE_PERCENT,
+  DIVIDER_WIDTH,
+  MIN_CHAT_PANE_WIDTH,
+  MIN_PDF_PANE_WIDTH,
+} from './constants'
 
 export default function HomePage() {
+  const workspaceRef = useRef<HTMLElement>(null)
+  const [workspaceWidth, setWorkspaceWidth] = useState(0)
+  const [requestedPercent, setRequestedPercent] = useState(DEFAULT_PDF_PANE_PERCENT)
+
+  useEffect(() => {
+    const workspace = workspaceRef.current
+    if (!workspace) return
+
+    const observer = new ResizeObserver(([entry]) => {
+      setWorkspaceWidth(entry.contentRect.width)
+    })
+    observer.observe(workspace)
+
+    return () => observer.disconnect()
+  }, [])
+
+  const paneWidth = workspaceWidth - DIVIDER_WIDTH
+  const canFitBothPanes = paneWidth >= MIN_PDF_PANE_WIDTH + MIN_CHAT_PANE_WIDTH
+  const minPercent = canFitBothPanes ? Math.ceil(MIN_PDF_PANE_WIDTH / paneWidth * 100) : 0
+  const maxPercent = canFitBothPanes ? Math.floor((1 - MIN_CHAT_PANE_WIDTH / paneWidth) * 100) : 100
+  const pdfPercent = Math.max(minPercent, Math.min(maxPercent, requestedPercent))
+  const paneStyle = {
+    '--divider-width': `${DIVIDER_WIDTH}px`,
+    '--pdf-pane-width': `calc((100% - var(--divider-width)) * ${pdfPercent / 100})`,
+  } as CSSProperties
+
   return (
     <div className="flex min-h-svh flex-col">
       <header className="flex items-center gap-3 border-b border-line bg-panel px-5 py-3 sm:px-6">
@@ -28,10 +56,18 @@ export default function HomePage() {
         <h1 className="text-xl font-semibold tracking-tight">Ask PDF</h1>
       </header>
       <main
-        className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,var(--pdf-pane-width))_minmax(0,1fr)]"
+        ref={workspaceRef}
+        className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,var(--pdf-pane-width))_var(--divider-width)_minmax(0,1fr)]"
         style={paneStyle}
       >
         <PdfPane />
+        <SplitDivider
+          value={pdfPercent}
+          min={minPercent}
+          max={maxPercent}
+          paneWidth={paneWidth}
+          onResize={setRequestedPercent}
+        />
         <ChatPane />
       </main>
     </div>

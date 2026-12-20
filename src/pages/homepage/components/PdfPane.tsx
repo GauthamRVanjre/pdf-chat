@@ -1,6 +1,6 @@
 export default function PdfPane() {
   return (
-    <section aria-labelledby="pdf-pane-title" className="flex min-w-0 flex-col">
+    <section id="pdf-pane" aria-labelledby="pdf-pane-title" className="flex min-w-0 flex-col">
       <header className="flex min-h-14 items-center border-b border-line bg-panel px-5">
         <h2 id="pdf-pane-title" className="text-base font-semibold">PDF viewer</h2>
       </header>
