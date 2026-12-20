@@ -9,10 +9,16 @@ import {
   MIN_PDF_PANE_WIDTH,
 } from './constants'
 
+const workspaceViews = [
+  { id: 'chat-pane', label: 'Q&A' },
+  { id: 'pdf-pane', label: 'PDF viewer' },
+] as const
+
 export default function HomePage() {
   const workspaceRef = useRef<HTMLElement>(null)
   const [workspaceWidth, setWorkspaceWidth] = useState(0)
   const [requestedPercent, setRequestedPercent] = useState(DEFAULT_PDF_PANE_PERCENT)
+  const [mobileView, setMobileView] = useState<(typeof workspaceViews)[number]['id']>('chat-pane')
 
   useEffect(() => {
     const workspace = workspaceRef.current
@@ -55,12 +61,30 @@ export default function HomePage() {
         </span>
         <h1 className="text-xl font-semibold tracking-tight">Ask PDF</h1>
       </header>
+      <div
+        role="group"
+        aria-label="Workspace view"
+        className="grid grid-cols-2 gap-1 border-b border-line bg-panel px-5 py-2 lg:hidden"
+      >
+        {workspaceViews.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            aria-controls={id}
+            aria-pressed={mobileView === id}
+            onClick={() => setMobileView(id)}
+            className="min-h-11 rounded-md px-3 font-medium text-muted-ink hover:bg-workspace focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:bg-accent-soft aria-pressed:text-accent"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <main
         ref={workspaceRef}
         className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,var(--pdf-pane-width))_var(--divider-width)_minmax(0,1fr)]"
         style={paneStyle}
       >
-        <PdfPane />
+        <PdfPane mobileActive={mobileView === 'pdf-pane'} />
         <SplitDivider
           value={pdfPercent}
           min={minPercent}
@@ -68,7 +92,7 @@ export default function HomePage() {
           paneWidth={paneWidth}
           onResize={setRequestedPercent}
         />
-        <ChatPane />
+        <ChatPane mobileActive={mobileView === 'chat-pane'} />
       </main>
     </div>
   )

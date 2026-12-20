@@ -1,8 +1,9 @@
-export default function ChatPane() {
+export default function ChatPane({ mobileActive }: { mobileActive: boolean }) {
   return (
     <section
+      id="chat-pane"
       aria-labelledby="chat-pane-title"
-      className="flex min-w-0 flex-col border-t border-line bg-panel lg:border-t-0"
+      className={`flex min-w-0 flex-col bg-panel ${mobileActive ? '' : 'max-lg:hidden'}`}
     >
       <header className="flex min-h-14 items-center border-b border-line px-5">
         <h2 id="chat-pane-title" className="text-base font-semibold">Q&amp;A</h2>
