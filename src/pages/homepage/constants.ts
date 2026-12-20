@@ -1,0 +1,1 @@
+export const DEFAULT_PDF_PANE_PERCENT = 75
