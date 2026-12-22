@@ -3,3 +3,4 @@ export const MIN_PDF_PANE_WIDTH = 320
 export const MIN_CHAT_PANE_WIDTH = 240
 export const DIVIDER_WIDTH = 16
 export const KEYBOARD_RESIZE_STEP_PERCENT = 5
+export const MAX_INGEST_JSON_BYTES = 384 * 1024

@@ -1,31 +1,45 @@
 import { useEffect, useState } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import sampleUrl from '../assets/reading-room-guide.pdf?url'
+import { loadPdf } from '../pdf'
+import { usePdfUploads } from '../usePdfUploads'
 import PdfPage from './PdfPage'
 
 const pageButtonClass = 'min-h-11 rounded-md border border-line px-3 font-medium hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 disabled:hover:bg-transparent'
 
 export default function PdfPane({ mobileActive }: { mobileActive: boolean }) {
+  const { documents, status, upload } = usePdfUploads()
+  const [selectedId, setSelectedId] = useState('')
   const [document, setDocument] = useState<PDFDocumentProxy>()
   const [pageNumber, setPageNumber] = useState(1)
   const [loadFailed, setLoadFailed] = useState(false)
+  const selectedFile = documents.find(({ documentId }) => documentId === selectedId)?.file
+
+  function selectDocument(documentId: string) {
+    if (documentId === selectedId) return
+    setSelectedId(documentId)
+    setDocument(undefined)
+    setPageNumber(1)
+    setLoadFailed(false)
+  }
 
   useEffect(() => {
     let active = true
     let loading: PDFDocumentLoadingTask | undefined
 
-    async function openSample() {
-      const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist')
-      if (!active) return
-
-      GlobalWorkerOptions.workerSrc = workerUrl
-      loading = getDocument({ url: sampleUrl })
+    async function openDocument() {
+      loading = await loadPdf(selectedFile ?? sampleUrl)
+      if (!active) {
+        // Observe a pending rejection before destroying the task.
+        void loading.promise.catch(() => {})
+        await loading.destroy()
+        return
+      }
       const pdf = await loading.promise
       if (active) setDocument(pdf)
     }
 
-    void openSample().catch(() => {
+    void openDocument().catch(() => {
       if (active) setLoadFailed(true)
     })
 
@@ -33,7 +47,7 @@ export default function PdfPane({ mobileActive }: { mobileActive: boolean }) {
       active = false
       void loading?.destroy().catch(() => {})
     }
-  }, [])
+  }, [selectedFile])
 
   return (
     <section
@@ -67,12 +81,50 @@ export default function PdfPane({ mobileActive }: { mobileActive: boolean }) {
           </div>
         )}
       </header>
+      <div className="grid gap-2 border-b border-line bg-panel px-5 py-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="grid min-w-0 max-w-full gap-1 text-muted-ink">
+            Document
+            <select
+              value={selectedId}
+              onChange={(event) => selectDocument(event.currentTarget.value)}
+              className="min-h-11 w-full min-w-0 max-w-72 rounded-md border border-line bg-workspace px-3 text-ink focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <option value="">Reading room guide (sample)</option>
+              {documents.map(({ documentId, file }) => (
+                <option key={documentId} value={documentId}>{file.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="relative grid min-h-11 cursor-pointer place-items-center rounded-md border border-line px-3 font-medium hover:bg-accent-soft focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent has-disabled:cursor-wait has-disabled:opacity-50">
+            Upload PDF
+            <input
+              type="file"
+              accept=".pdf,application/pdf"
+              disabled={status.state === 'uploading'}
+              className="absolute inset-0 size-full cursor-[inherit] opacity-0"
+              onChange={async (event) => {
+                const file = event.currentTarget.files?.[0]
+                event.currentTarget.value = ''
+                if (!file) return
+                const uploaded = await upload(file)
+                if (uploaded) selectDocument(uploaded.documentId)
+              }}
+            />
+          </label>
+        </div>
+        {status.state !== 'idle' && (
+          <p role={status.state === 'error' ? 'alert' : 'status'} className="wrap-anywhere text-muted-ink">
+            {status.message}
+          </p>
+        )}
+      </div>
       <div className="grid min-h-96 flex-1 place-items-center p-4 sm:p-8">
         {document ? (
           <PdfPage key={pageNumber} document={document} pageNumber={pageNumber} />
         ) : (
           <p role="status" className="text-muted-ink">
-            {loadFailed ? 'Could not open the sample PDF.' : 'Opening sample PDF…'}
+            {loadFailed ? 'Could not open this PDF.' : 'Opening PDF…'}
           </p>
         )}
       </div>
