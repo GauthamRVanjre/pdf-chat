@@ -1,6 +1,5 @@
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import type { IngestRequest, PdfPageInput } from '../../api/contracts'
-import { MAX_INGEST_JSON_BYTES } from './constants'
+import type { PdfPageInput } from '../../api/contracts'
 
 export async function loadPdf(source: string | File, stopAtErrors = false) {
   const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist')
@@ -29,11 +28,7 @@ async function extractPages(file: File): Promise<PdfPageInput[]> {
   }
 }
 
-export async function preparePdfUpload(file: File): Promise<Extract<IngestRequest, { kind: 'pdf' }>> {
-  if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
-    throw new Error('Choose a PDF file to upload.')
-  }
-
+export async function readPdfPages(file: File): Promise<PdfPageInput[]> {
   let pages: PdfPageInput[]
   try {
     pages = await extractPages(file)
@@ -48,9 +43,5 @@ export async function preparePdfUpload(file: File): Promise<Extract<IngestReques
     throw new Error('This PDF has no selectable text. If it is a scan or image-only PDF, use OCR and upload the resulting PDF.')
   }
 
-  const request = { kind: 'pdf', documentId: crypto.randomUUID(), filename: file.name, pages } as const
-  if (new TextEncoder().encode(JSON.stringify(request)).length > MAX_INGEST_JSON_BYTES) {
-    throw new Error('This PDF has too much text for one upload. Split it into smaller PDFs and try again.')
-  }
-  return request
+  return pages
 }

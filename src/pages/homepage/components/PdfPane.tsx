@@ -2,18 +2,21 @@ import { useEffect, useState } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import sampleUrl from '../assets/reading-room-guide.pdf?url'
 import { loadPdf } from '../pdf'
-import { usePdfUploads } from '../usePdfUploads'
+import { DOCUMENT_UPLOAD_ACCEPT } from '../prepareDocumentUpload'
+import { useDocumentUploads } from '../useDocumentUploads'
 import PdfPage from './PdfPage'
 
 const pageButtonClass = 'min-h-11 rounded-md border border-line px-3 font-medium hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 disabled:hover:bg-transparent'
 
 export default function PdfPane({ mobileActive }: { mobileActive: boolean }) {
-  const { documents, status, upload } = usePdfUploads()
+  const { documents, status, upload } = useDocumentUploads()
   const [selectedId, setSelectedId] = useState('')
   const [document, setDocument] = useState<PDFDocumentProxy>()
   const [pageNumber, setPageNumber] = useState(1)
   const [loadFailed, setLoadFailed] = useState(false)
-  const selectedFile = documents.find(({ documentId }) => documentId === selectedId)?.file
+  const selectedDocument = documents.find(({ documentId }) => documentId === selectedId)
+  const textDocument = selectedDocument?.kind === 'pdf' ? undefined : selectedDocument
+  const pdfSource = textDocument ? undefined : selectedDocument?.file ?? sampleUrl
 
   function selectDocument(documentId: string) {
     if (documentId === selectedId) return
@@ -24,11 +27,12 @@ export default function PdfPane({ mobileActive }: { mobileActive: boolean }) {
   }
 
   useEffect(() => {
+    if (!pdfSource) return
     let active = true
     let loading: PDFDocumentLoadingTask | undefined
 
-    async function openDocument() {
-      loading = await loadPdf(selectedFile ?? sampleUrl)
+    async function openDocument(source: string | File) {
+      loading = await loadPdf(source)
       if (!active) {
         // Observe a pending rejection before destroying the task.
         void loading.promise.catch(() => {})
@@ -39,7 +43,7 @@ export default function PdfPane({ mobileActive }: { mobileActive: boolean }) {
       if (active) setDocument(pdf)
     }
 
-    void openDocument().catch(() => {
+    void openDocument(pdfSource).catch(() => {
       if (active) setLoadFailed(true)
     })
 
@@ -47,7 +51,7 @@ export default function PdfPane({ mobileActive }: { mobileActive: boolean }) {
       active = false
       void loading?.destroy().catch(() => {})
     }
-  }, [selectedFile])
+  }, [pdfSource])
 
   return (
     <section
@@ -56,7 +60,7 @@ export default function PdfPane({ mobileActive }: { mobileActive: boolean }) {
       className={`flex min-w-0 flex-col ${mobileActive ? '' : 'max-lg:hidden'}`}
     >
       <header className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line bg-panel px-5 py-2">
-        <h2 id="pdf-pane-title" className="text-base font-semibold">PDF viewer</h2>
+        <h2 id="pdf-pane-title" className="text-base font-semibold">{textDocument ? 'Document viewer' : 'PDF viewer'}</h2>
         {document && (
           <div role="group" aria-label="PDF page controls" className="flex flex-wrap items-center gap-2">
             <button
@@ -97,10 +101,10 @@ export default function PdfPane({ mobileActive }: { mobileActive: boolean }) {
             </select>
           </label>
           <label className="relative grid min-h-11 cursor-pointer place-items-center rounded-md border border-line px-3 font-medium hover:bg-accent-soft focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent has-disabled:cursor-wait has-disabled:opacity-50">
-            Upload PDF
+            Upload document
             <input
               type="file"
-              accept=".pdf,application/pdf"
+              accept={DOCUMENT_UPLOAD_ACCEPT}
               disabled={status.state === 'uploading'}
               className="absolute inset-0 size-full cursor-[inherit] opacity-0"
               onChange={async (event) => {
@@ -120,7 +124,11 @@ export default function PdfPane({ mobileActive }: { mobileActive: boolean }) {
         )}
       </div>
       <div className="grid min-h-96 flex-1 place-items-center p-4 sm:p-8">
-        {document ? (
+        {textDocument ? (
+          <pre aria-label={textDocument.file.name} className="w-full min-w-0 max-w-3xl self-start rounded-md border border-line bg-panel p-4 font-mono whitespace-pre-wrap wrap-anywhere">
+            {textDocument.content}
+          </pre>
+        ) : document ? (
           <PdfPage key={pageNumber} document={document} pageNumber={pageNumber} />
         ) : (
           <p role="status" className="text-muted-ink">

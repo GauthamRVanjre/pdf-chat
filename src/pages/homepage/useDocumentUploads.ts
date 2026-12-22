@@ -1,26 +1,29 @@
 import { useRef, useState } from 'react'
 import { createMockApi } from '../../api/mock'
-import { preparePdfUpload } from './pdf'
+import { prepareDocumentUpload } from './prepareDocumentUpload'
 
-type UploadedPdf = {
+type UploadedDocument = {
   documentId: string
   file: File
-}
+} & (
+  | { kind: 'pdf' }
+  | { kind: 'markdown' | 'text'; content: string }
+)
 
 type UploadStatus =
   | { state: 'idle' }
   | { state: 'uploading' | 'complete' | 'error'; message: string }
 
-export function usePdfUploads() {
+export function useDocumentUploads() {
   const [api] = useState(createMockApi)
   const sessionToken = useRef<string>(null)
-  const [documents, setDocuments] = useState<UploadedPdf[]>([])
+  const [documents, setDocuments] = useState<UploadedDocument[]>([])
   const [status, setStatus] = useState<UploadStatus>({ state: 'idle' })
 
   async function upload(file: File) {
     setStatus({ state: 'uploading', message: `Reading ${file.name}…` })
     try {
-      const request = await preparePdfUpload(file)
+      const request = await prepareDocumentUpload(file)
       if (!sessionToken.current) {
         const session = await api.startSession({})
         if (!session.ok) throw new Error(session.error.message)
@@ -30,12 +33,15 @@ export function usePdfUploads() {
       const result = await api.ingest(request, sessionToken.current)
       if (!result.ok) throw new Error(result.error.message)
 
-      const uploaded = { documentId: result.data.documentId, file }
+      const base = { documentId: result.data.documentId, file }
+      const uploaded: UploadedDocument = request.kind === 'pdf'
+        ? { ...base, kind: request.kind }
+        : { ...base, kind: request.kind, content: request.content }
       setDocuments((current) => [...current, uploaded])
       setStatus({ state: 'complete', message: `Added ${file.name}.` })
       return uploaded
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'The PDF could not be uploaded. Try again.'
+      const message = error instanceof Error ? error.message : 'The document could not be uploaded. Try again.'
       setStatus({ state: 'error', message })
     }
   }
