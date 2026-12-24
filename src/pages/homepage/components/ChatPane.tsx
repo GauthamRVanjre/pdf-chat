@@ -1,4 +1,93 @@
-export default function ChatPane({ mobileActive }: { mobileActive: boolean }) {
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { MAX_QUESTION_LENGTH, type ApiResult, type QueryRequest, type QueryResponse } from '../../../api/contracts'
+
+type ChatPaneProps = {
+  mobileActive: boolean
+  hasDocuments: boolean
+  restoring: boolean
+  query: (request: QueryRequest) => Promise<ApiResult<QueryResponse>>
+}
+
+type Turn = { id: string; message: string; response: QueryResponse }
+type Clarification = { question: string; replies: string[] }
+
+function clarificationPrefix({ question, replies }: Clarification) {
+  const original = `Original question:\n${question}\n\nClarification reply:\n`
+  return replies.length ? `${original}${replies.join('\n\n')}\n\n` : original
+}
+
+function ChatResponse({ response }: { response: QueryResponse }) {
+  if (response.status === 'needs_clarification') {
+    return (
+      <div className="rounded-lg border border-line bg-accent-soft p-3">
+        <p className="font-medium text-accent">Clarification needed</p>
+        <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{response.clarification}</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="rounded-lg border border-line bg-workspace p-3">
+      {response.status === 'insufficient_evidence' && <p className="mb-1 font-medium">Insufficient evidence</p>}
+      <p className="whitespace-pre-wrap wrap-anywhere">{response.answer}</p>
+      {response.citations.length > 0 && (
+        <div className="mt-3 border-t border-line pt-2 text-muted-ink">
+          <p className="font-medium">Sources</p>
+          <ul className="mt-1 space-y-1">
+            {response.citations.map(({ chunkId, filename, pageNumber }) => (
+              <li key={chunkId} className="wrap-anywhere">
+                {filename}{pageNumber !== null ? ` · Page ${pageNumber}` : ''}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function ChatPane({ mobileActive, hasDocuments, restoring, query }: ChatPaneProps) {
+  const conversationRef = useRef<HTMLDivElement>(null)
+  const [draft, setDraft] = useState('')
+  const [turns, setTurns] = useState<Turn[]>([])
+  const [clarification, setClarification] = useState<Clarification | null>(null)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const prefix = clarification ? clarificationPrefix(clarification) : ''
+  const remainingLength = Math.max(0, MAX_QUESTION_LENGTH - prefix.length)
+  const composerDisabled = restoring || !hasDocuments || remainingLength === 0
+
+  useEffect(() => {
+    const conversation = conversationRef.current
+    if (conversation) conversation.scrollTop = conversation.scrollHeight
+  }, [turns, pending, mobileActive])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const message = draft.trim()
+    if (!message || composerDisabled || pending || message.length > remainingLength) return
+
+    setPending(true)
+    setError('')
+    try {
+      const result = await query({ question: prefix + message })
+      if (!result.ok) {
+        setError(result.error.message)
+        return
+      }
+      const turn = { id: crypto.randomUUID(), message, response: result.data }
+      setTurns((previous) => [...previous, turn])
+      setClarification(result.data.status === 'needs_clarification'
+        ? { question: clarification?.question ?? message, replies: clarification ? [...clarification.replies, message] : [] }
+        : null)
+      setDraft('')
+    } catch {
+      setError('The question could not be sent. Try again.')
+    } finally {
+      setPending(false)
+    }
+  }
+
   return (
     <section
       id="chat-pane"
@@ -8,27 +97,68 @@ export default function ChatPane({ mobileActive }: { mobileActive: boolean }) {
       <header className="flex min-h-14 items-center border-b border-line px-5">
         <h2 id="chat-pane-title" className="text-base font-semibold">Q&amp;A</h2>
       </header>
-      <div className="grid min-h-56 flex-1 place-items-center px-5 py-8 text-center">
-        <div>
-          <span className="mx-auto mb-4 grid size-11 place-items-center rounded-xl bg-accent-soft text-accent">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="size-5"
-            >
-              <path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-4 3v-3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" />
-              <path d="M8 9h8m-8 4h5" />
-            </svg>
-          </span>
-          <h3 className="text-base font-semibold">No questions yet</h3>
-          <p className="mt-2 text-muted-ink">Questions and answers will appear here.</p>
-        </div>
+      <div
+        ref={conversationRef}
+        role="log"
+        aria-label="Conversation"
+        className="max-h-[55svh] min-h-44 flex-1 space-y-4 overflow-y-auto px-5 py-4"
+      >
+        {!turns.length && !pending && (
+          <div className="grid min-h-36 place-content-center text-center">
+            <h3 className="text-base font-semibold">No questions yet</h3>
+            <p className="mt-2 text-muted-ink">Ask about an uploaded document.</p>
+          </div>
+        )}
+        {turns.map(({ id, message, response }) => (
+          <div key={id} className="space-y-2">
+            <p className="ml-4 rounded-lg bg-accent-soft p-3 whitespace-pre-wrap wrap-anywhere">{message}</p>
+            <ChatResponse response={response} />
+          </div>
+        ))}
+        {pending && <p className="text-muted-ink">Checking your documents…</p>}
       </div>
+      <form onSubmit={submit} className="grid gap-2 border-t border-line p-4">
+        <label htmlFor="question" className="font-medium">
+          {clarification ? 'Clarification reply' : 'Question'}
+        </label>
+        <textarea
+          id="question"
+          rows={2}
+          maxLength={remainingLength}
+          value={draft}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+          disabled={composerDisabled}
+          readOnly={pending}
+          className="min-w-0 resize-y rounded-md border border-line bg-workspace p-2 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+        />
+        {restoring && <p className="text-muted-ink">Restoring uploaded documents…</p>}
+        {!restoring && !hasDocuments && <p className="text-muted-ink">Upload a document to ask questions.</p>}
+        {remainingLength === 0 && <p className="text-muted-ink">This thread reached the question limit. Start a new question.</p>}
+        {error && <p role="alert" className="wrap-anywhere text-muted-ink">{error}</p>}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {clarification && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                setClarification(null)
+                setDraft('')
+                setError('')
+              }}
+              className="min-h-11 rounded-md px-2 text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
+            >
+              Start a new question
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={composerDisabled || pending || !draft.trim()}
+            className="min-h-11 rounded-md bg-accent-fill px-3 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
+          >
+            {clarification ? 'Send reply' : 'Ask question'}
+          </button>
+        </div>
+      </form>
     </section>
   )
 }

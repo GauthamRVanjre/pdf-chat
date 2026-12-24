@@ -1,3 +1,5 @@
+export const MAX_QUESTION_LENGTH = 2000
+
 export type StartSessionRequest = Record<string, never>
 
 export type StartSessionResponse = {

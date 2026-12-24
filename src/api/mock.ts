@@ -1,8 +1,12 @@
 import type { ApiFailure, AskPdfApi, Citation, QueryRequest, QueryResponse, StartSessionResponse } from './contracts.ts'
+import { MAX_QUESTION_LENGTH } from './contracts.ts'
 
 const SESSION_DURATION_MS = 60 * 60 * 1000
-const MAX_QUESTION_LENGTH = 2000
 const MAX_MOCK_EXCERPT_LENGTH = 200
+const COMMON_QUESTION_WORDS = new Set(
+  'about and are can could does explain for from how into me of on or original please question reply tell than that the their them there these they this was were what when where which who why will with would you your clarification'.split(' '),
+)
+const VAGUE_QUESTION = /^(?:tell me (?:more|about (?:it|this))|(?:what|how) about (?:it|this)|(?:what|which) (?:is|one is) it)[?!.]*$/i
 
 type MockError = {
   status: number
@@ -41,7 +45,16 @@ function insufficientEvidence(answer: string): QueryResponse {
   return { status: 'insufficient_evidence', answer, clarification: null, citations: [] }
 }
 
-export function createMockApi({ restoredSession, queryStatus = 'answered', failures }: MockOptions = {}): AskPdfApi {
+function words(text: string): string[] {
+  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+}
+
+function matchingCitations(question: string, citations: Citation[]): Citation[] {
+  const keywords = new Set(words(question).filter((word) => word.length > 2 && !COMMON_QUESTION_WORDS.has(word)))
+  return citations.filter(({ excerpt }) => words(excerpt).some((word) => keywords.has(word)))
+}
+
+export function createMockApi({ restoredSession, queryStatus, failures }: MockOptions = {}): AskPdfApi {
   const sessions = new Map<string, MockSession>()
   if (restoredSession) {
     sessions.set(restoredSession.sessionToken, { expiresAt: Date.parse(restoredSession.expiresAt), uploads: new Map() })
@@ -118,20 +131,19 @@ export function createMockApi({ restoredSession, queryStatus = 'answered', failu
         return { ok: true, data: insufficientEvidence('Upload a document before asking a question about it.') }
       }
       const status = typeof queryStatus === 'function' ? queryStatus(request) : queryStatus
-      if (status === 'needs_clarification') {
+      if (status === 'needs_clarification' || (!status && VAGUE_QUESTION.test(request.question.trim()))) {
         return {
           ok: true,
-          data: { status, answer: null, clarification: 'Which part of the document should I look at?', citations: [] },
+          data: { status: 'needs_clarification', answer: null, clarification: 'Which part of the document should I look at?', citations: [] },
         }
       }
-      if (status === 'insufficient_evidence') {
+      const availableCitations = Array.from(session.uploads.values()).reverse().flatMap((upload) => upload.citations)
+      const evidence = status === 'answered' ? availableCitations : matchingCitations(request.question, availableCitations)
+      if (status === 'insufficient_evidence' || !evidence.length) {
         return { ok: true, data: insufficientEvidence('The uploaded documents do not contain enough information to answer.') }
       }
 
-      const citations = Array.from(session.uploads.values()).reverse()
-        .flatMap((upload) => upload.citations)
-        .slice(0, 2)
-        .map((citation) => ({ ...citation }))
+      const citations = evidence.slice(0, 2).map((citation) => ({ ...citation }))
       return {
         ok: true,
         data: { status: 'answered', answer: citations.map(({ excerpt }) => excerpt).join('\n\n'), clarification: null, citations },

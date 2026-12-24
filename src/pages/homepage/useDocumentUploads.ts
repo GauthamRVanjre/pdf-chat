@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { AskPdfApi, IngestRequest, StartSessionResponse } from '../../api/contracts'
+import type { AskPdfApi, IngestRequest, QueryRequest, StartSessionResponse } from '../../api/contracts'
 import { createMockApi } from '../../api/mock'
 import { prepareDocumentUpload } from './prepareDocumentUpload'
 import { readSavedSession, readStoredUploads, saveSession, saveStoredUpload } from './workspaceStorage'
@@ -123,5 +123,10 @@ export function useDocumentUploads() {
     }
   }
 
-  return { documents, status, upload, restoring, storageWarning }
+  async function query(request: QueryRequest) {
+    if (!api.current || !session.current) throw new Error('Upload a document before asking a question.')
+    return api.current.query(request, session.current.sessionToken)
+  }
+
+  return { documents, status, upload, query, restoring, storageWarning }
 }

@@ -3,13 +3,18 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import sampleUrl from '../assets/reading-room-guide.pdf?url'
 import { loadPdf } from '../pdf'
 import { DOCUMENT_UPLOAD_ACCEPT } from '../prepareDocumentUpload'
-import { useDocumentUploads } from '../useDocumentUploads'
+import type { useDocumentUploads } from '../useDocumentUploads'
 import PdfPage from './PdfPage'
 
 const pageButtonClass = 'min-h-11 rounded-md border border-line px-3 font-medium hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 disabled:hover:bg-transparent'
 
-export default function PdfPane({ mobileActive }: { mobileActive: boolean }) {
-  const { documents, status, upload, restoring, storageWarning } = useDocumentUploads()
+type PdfPaneProps = {
+  mobileActive: boolean
+  uploads: ReturnType<typeof useDocumentUploads>
+}
+
+export default function PdfPane({ mobileActive, uploads }: PdfPaneProps) {
+  const { documents, status, upload, restoring, storageWarning } = uploads
   const [selectedId, setSelectedId] = useState('')
   const [document, setDocument] = useState<PDFDocumentProxy>()
   const [pageNumber, setPageNumber] = useState(1)

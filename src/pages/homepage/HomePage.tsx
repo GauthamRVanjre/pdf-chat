@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import ChatPane from './components/ChatPane'
 import PdfPane from './components/PdfPane'
 import SplitDivider from './components/SplitDivider'
+import { useDocumentUploads } from './useDocumentUploads'
 import {
   DEFAULT_PDF_PANE_PERCENT,
   DIVIDER_WIDTH,
@@ -15,6 +16,7 @@ const workspaceViews = [
 ] as const
 
 export default function HomePage() {
+  const uploads = useDocumentUploads()
   const workspaceRef = useRef<HTMLElement>(null)
   const [workspaceWidth, setWorkspaceWidth] = useState(0)
   const [requestedPercent, setRequestedPercent] = useState(DEFAULT_PDF_PANE_PERCENT)
@@ -84,7 +86,7 @@ export default function HomePage() {
         className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,var(--pdf-pane-width))_var(--divider-width)_minmax(0,1fr)]"
         style={paneStyle}
       >
-        <PdfPane mobileActive={mobileView === 'pdf-pane'} />
+        <PdfPane mobileActive={mobileView === 'pdf-pane'} uploads={uploads} />
         <SplitDivider
           value={pdfPercent}
           min={minPercent}
@@ -92,7 +94,12 @@ export default function HomePage() {
           paneWidth={paneWidth}
           onResize={setRequestedPercent}
         />
-        <ChatPane mobileActive={mobileView === 'chat-pane'} />
+        <ChatPane
+          mobileActive={mobileView === 'chat-pane'}
+          hasDocuments={uploads.documents.length > 0}
+          restoring={uploads.restoring}
+          query={uploads.query}
+        />
       </main>
     </div>
   )
