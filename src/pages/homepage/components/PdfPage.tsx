@@ -1,12 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
+import type { PDFPageProxy } from 'pdfjs-dist'
+import { MAX_PDF_CANVAS_EDGE } from '../constants'
 
-type PdfPageProps = {
-  document: PDFDocumentProxy
-  pageNumber: number
-}
-
-export default function PdfPage({ document, pageNumber }: PdfPageProps) {
+export default function PdfPage({ page }: { page: PDFPageProxy }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [status, setStatus] = useState<'rendering' | 'ready' | 'error'>('rendering')
 
@@ -15,29 +11,22 @@ export default function PdfPage({ document, pageNumber }: PdfPageProps) {
     if (!canvas) return
 
     let active = true
-    let renderTask: RenderTask | undefined
-
-    async function renderPage(target: HTMLCanvasElement) {
-      const page = await document.getPage(pageNumber)
-      if (!active) return
-
-      const viewport = page.getViewport({ scale: window.devicePixelRatio })
-      target.width = Math.ceil(viewport.width)
-      target.height = Math.ceil(viewport.height)
-      renderTask = page.render({ canvas: target, viewport })
-      await renderTask.promise
-      if (active) setStatus('ready')
-    }
-
-    void renderPage(canvas).catch(() => {
-      if (active) setStatus('error')
-    })
+    const size = page.getViewport({ scale: 1 })
+    const scale = Math.min(window.devicePixelRatio, MAX_PDF_CANVAS_EDGE / Math.max(size.width, size.height))
+    const viewport = page.getViewport({ scale })
+    canvas.width = Math.ceil(viewport.width)
+    canvas.height = Math.ceil(viewport.height)
+    const renderTask = page.render({ canvas, viewport })
+    void renderTask.promise.then(
+      () => { if (active) setStatus('ready') },
+      () => { if (active) setStatus('error') },
+    )
 
     return () => {
       active = false
-      renderTask?.cancel()
+      renderTask.cancel()
     }
-  }, [document, pageNumber])
+  }, [page])
 
   return (
     <>
@@ -45,12 +34,12 @@ export default function PdfPage({ document, pageNumber }: PdfPageProps) {
         ref={canvasRef}
         hidden={status !== 'ready'}
         role="img"
-        aria-label={`PDF page ${pageNumber}`}
-        className="h-auto w-full max-w-[38rem] rounded-sm border border-paper-line bg-paper shadow-xl shadow-black/20"
+        aria-label={`PDF page ${page.pageNumber}`}
+        className="h-full w-full"
       />
       {status !== 'ready' && (
-        <p role="status" className="text-muted-ink">
-          {status === 'error' ? `Could not display page ${pageNumber}.` : 'Rendering page…'}
+        <p role="status" className="p-4 text-paper-muted">
+          {status === 'error' ? `Could not display page ${page.pageNumber}.` : 'Rendering page…'}
         </p>
       )}
     </>

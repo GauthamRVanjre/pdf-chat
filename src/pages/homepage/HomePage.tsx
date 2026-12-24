@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import type { Citation } from '../../api/contracts'
 import ChatPane from './components/ChatPane'
 import PdfPane from './components/PdfPane'
 import SplitDivider from './components/SplitDivider'
@@ -21,6 +22,10 @@ export default function HomePage() {
   const [workspaceWidth, setWorkspaceWidth] = useState(0)
   const [requestedPercent, setRequestedPercent] = useState(DEFAULT_PDF_PANE_PERCENT)
   const [mobileView, setMobileView] = useState<(typeof workspaceViews)[number]['id']>('chat-pane')
+  const [selection, setSelection] = useState<Pick<Citation, 'documentId' | 'pageNumber'>>({
+    documentId: '',
+    pageNumber: null,
+  })
 
   useEffect(() => {
     const workspace = workspaceRef.current
@@ -43,6 +48,12 @@ export default function HomePage() {
     '--divider-width': `${DIVIDER_WIDTH}px`,
     '--pdf-pane-width': `calc((100% - var(--divider-width)) * ${pdfPercent / 100})`,
   } as CSSProperties
+
+  function openCitation({ documentId, pageNumber }: Citation) {
+    if (!uploads.documents.some((item) => item.documentId === documentId)) return
+    setSelection({ documentId, pageNumber })
+    setMobileView('pdf-pane')
+  }
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -86,7 +97,12 @@ export default function HomePage() {
         className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,var(--pdf-pane-width))_var(--divider-width)_minmax(0,1fr)]"
         style={paneStyle}
       >
-        <PdfPane mobileActive={mobileView === 'pdf-pane'} uploads={uploads} />
+        <PdfPane
+          mobileActive={mobileView === 'pdf-pane'}
+          uploads={uploads}
+          selection={selection}
+          onSelectDocument={(documentId) => setSelection({ documentId, pageNumber: null })}
+        />
         <SplitDivider
           value={pdfPercent}
           min={minPercent}
@@ -99,6 +115,7 @@ export default function HomePage() {
           hasDocuments={uploads.documents.length > 0}
           restoring={uploads.restoring}
           query={uploads.query}
+          onOpenCitation={openCitation}
         />
       </main>
     </div>

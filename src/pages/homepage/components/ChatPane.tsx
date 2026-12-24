@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { MAX_QUESTION_LENGTH, type ApiResult, type QueryRequest, type QueryResponse } from '../../../api/contracts'
+import { MAX_QUESTION_LENGTH, type ApiResult, type Citation, type QueryRequest, type QueryResponse } from '../../../api/contracts'
 
 type ChatPaneProps = {
   mobileActive: boolean
   hasDocuments: boolean
   restoring: boolean
   query: (request: QueryRequest) => Promise<ApiResult<QueryResponse>>
+  onOpenCitation: (citation: Citation) => void
 }
 
 type Turn = { id: string; message: string; response: QueryResponse }
@@ -16,7 +17,7 @@ function clarificationPrefix({ question, replies }: Clarification) {
   return replies.length ? `${original}${replies.join('\n\n')}\n\n` : original
 }
 
-function ChatResponse({ response }: { response: QueryResponse }) {
+function ChatResponse({ response, onOpenCitation }: { response: QueryResponse; onOpenCitation: ChatPaneProps['onOpenCitation'] }) {
   if (response.status === 'needs_clarification') {
     return (
       <div className="rounded-lg border border-line bg-accent-soft p-3">
@@ -34,9 +35,16 @@ function ChatResponse({ response }: { response: QueryResponse }) {
         <div className="mt-3 border-t border-line pt-2 text-muted-ink">
           <p className="font-medium">Sources</p>
           <ul className="mt-1 space-y-1">
-            {response.citations.map(({ chunkId, filename, pageNumber }) => (
-              <li key={chunkId} className="wrap-anywhere">
-                {filename}{pageNumber !== null ? ` · Page ${pageNumber}` : ''}
+            {response.citations.map((citation) => (
+              <li key={citation.chunkId}>
+                <button
+                  type="button"
+                  aria-controls="pdf-pane"
+                  onClick={() => onOpenCitation(citation)}
+                  className="min-h-11 max-w-full cursor-pointer rounded px-1 text-left wrap-anywhere text-accent underline underline-offset-2 hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  {citation.filename}{citation.pageNumber !== null ? ` · Page ${citation.pageNumber}` : ''}
+                </button>
               </li>
             ))}
           </ul>
@@ -46,7 +54,7 @@ function ChatResponse({ response }: { response: QueryResponse }) {
   )
 }
 
-export default function ChatPane({ mobileActive, hasDocuments, restoring, query }: ChatPaneProps) {
+export default function ChatPane({ mobileActive, hasDocuments, restoring, query, onOpenCitation }: ChatPaneProps) {
   const conversationRef = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState('')
   const [turns, setTurns] = useState<Turn[]>([])
@@ -112,7 +120,7 @@ export default function ChatPane({ mobileActive, hasDocuments, restoring, query 
         {turns.map(({ id, message, response }) => (
           <div key={id} className="space-y-2">
             <p className="ml-4 rounded-lg bg-accent-soft p-3 whitespace-pre-wrap wrap-anywhere">{message}</p>
-            <ChatResponse response={response} />
+            <ChatResponse response={response} onOpenCitation={onOpenCitation} />
           </div>
         ))}
         {pending && <p className="text-muted-ink">Checking your documents…</p>}
