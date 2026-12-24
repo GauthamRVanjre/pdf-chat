@@ -55,6 +55,11 @@ export default function HomePage() {
     setMobileView('pdf-pane')
   }
 
+  function restartSession() {
+    setMobileView('pdf-pane')
+    void uploads.restartSession()
+  }
+
   return (
     <div className="flex min-h-svh flex-col">
       <header className="flex items-center gap-3 border-b border-line bg-panel px-5 py-3 sm:px-6">
@@ -102,6 +107,7 @@ export default function HomePage() {
           uploads={uploads}
           selection={selection}
           onSelectDocument={(documentId) => setSelection({ documentId, pageNumber: null })}
+          onRestartSession={restartSession}
         />
         <SplitDivider
           value={pdfPercent}
@@ -116,6 +122,9 @@ export default function HomePage() {
           restoring={uploads.restoring}
           query={uploads.query}
           onOpenCitation={openCitation}
+          sessionExpired={uploads.sessionExpired}
+          restartingBlocked={uploads.status.state === 'uploading'}
+          onRestartSession={restartSession}
         />
       </main>
     </div>

@@ -34,6 +34,10 @@ export function saveSession(session: StartSessionResponse) {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
 }
 
+export function clearSavedSession() {
+  sessionStorage.removeItem(SESSION_KEY)
+}
+
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DATABASE_NAME, 1)
