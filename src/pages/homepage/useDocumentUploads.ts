@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ApiFailure, ApiResult, AskPdfApi, IngestRequest, QueryRequest, StartSessionResponse } from '../../api/contracts'
-import { createMockApi } from '../../api/mock'
-import { prepareDocumentUpload } from './prepareDocumentUpload'
+import { createAskPdfApi, usesMockApi } from '../../api/client'
+import { getDocumentKind, prepareDocumentUpload, readTextFile } from './prepareDocumentUpload'
 import { isInvalidSession, requestIssue, type RequestIssue } from './requestIssue'
 import { clearSavedSession, readSavedSession, readStoredUploads, saveSession, saveStoredUpload } from './workspaceStorage'
 
@@ -60,8 +60,7 @@ export function useDocumentUploads() {
         warning = STORAGE_WARNING
       }
 
-      // The mock's in-memory state is rebuilt after reload using the original upload IDs.
-      const client = createMockApi({ restoredSession: saved ?? undefined })
+      const client = createAskPdfApi(saved ?? undefined)
       const recovered: UploadedDocument[] = []
       try {
         const stored = await readStoredUploads(saved?.sessionToken)
@@ -69,6 +68,13 @@ export function useDocumentUploads() {
           for (const { documentId, file } of stored) {
             if (!active || Date.parse(saved.expiresAt) <= Date.now()) break
             try {
+              if (!usesMockApi) {
+                const kind = getDocumentKind(file)
+                const base = { documentId, file }
+                recovered.push(kind === 'pdf' ? { ...base, kind } : { ...base, kind, content: await readTextFile(file) })
+                continue
+              }
+              // Only the mock loses its uploaded document data on refresh.
               const request = await prepareDocumentUpload(file, documentId)
               if (!active) return
               const result = await ingestDocument(client, saved.sessionToken, request, file)
