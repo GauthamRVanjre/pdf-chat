@@ -9,7 +9,7 @@ import PdfPage from './PdfPage'
 const pageButtonClass = 'min-h-11 rounded-md border border-line px-3 font-medium hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 disabled:hover:bg-transparent'
 
 export default function PdfPane({ mobileActive }: { mobileActive: boolean }) {
-  const { documents, status, upload } = useDocumentUploads()
+  const { documents, status, upload, restoring, storageWarning } = useDocumentUploads()
   const [selectedId, setSelectedId] = useState('')
   const [document, setDocument] = useState<PDFDocumentProxy>()
   const [pageNumber, setPageNumber] = useState(1)
@@ -105,7 +105,7 @@ export default function PdfPane({ mobileActive }: { mobileActive: boolean }) {
             <input
               type="file"
               accept={DOCUMENT_UPLOAD_ACCEPT}
-              disabled={status.state === 'uploading'}
+              disabled={restoring || status.state === 'uploading'}
               className="absolute inset-0 size-full cursor-[inherit] opacity-0"
               onChange={async (event) => {
                 const file = event.currentTarget.files?.[0]
@@ -117,6 +117,8 @@ export default function PdfPane({ mobileActive }: { mobileActive: boolean }) {
             />
           </label>
         </div>
+        {restoring && <p role="status" className="text-muted-ink">Checking for saved uploads…</p>}
+        {storageWarning && <p role="alert" className="wrap-anywhere text-muted-ink">{storageWarning}</p>}
         {status.state !== 'idle' && (
           <p role={status.state === 'error' ? 'alert' : 'status'} className="wrap-anywhere text-muted-ink">
             {status.message}

@@ -24,9 +24,9 @@ async function readTextFile(file: File): Promise<string> {
   return content
 }
 
-export async function prepareDocumentUpload(file: File): Promise<IngestRequest> {
+export async function prepareDocumentUpload(file: File, documentId: string = crypto.randomUUID()): Promise<IngestRequest> {
   const kind = getDocumentKind(file)
-  const base = { documentId: crypto.randomUUID(), filename: file.name }
+  const base = { documentId, filename: file.name }
   const tooLarge = 'This document has too much text for one upload. Split it into smaller files and try again.'
   if (kind !== 'pdf' && file.size > MAX_INGEST_JSON_BYTES) {
     throw new Error(tooLarge)

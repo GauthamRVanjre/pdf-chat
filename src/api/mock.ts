@@ -1,4 +1,4 @@
-import type { ApiFailure, AskPdfApi, Citation, QueryRequest, QueryResponse } from './contracts.ts'
+import type { ApiFailure, AskPdfApi, Citation, QueryRequest, QueryResponse, StartSessionResponse } from './contracts.ts'
 
 const SESSION_DURATION_MS = 60 * 60 * 1000
 const MAX_QUESTION_LENGTH = 2000
@@ -14,6 +14,7 @@ type MockError = {
 type QueryStatus = QueryResponse['status']
 
 type MockOptions = {
+  restoredSession?: StartSessionResponse
   queryStatus?: QueryStatus | ((request: QueryRequest) => QueryStatus)
   failures?: Partial<Record<keyof AskPdfApi, readonly MockError[]>>
 }
@@ -40,8 +41,11 @@ function insufficientEvidence(answer: string): QueryResponse {
   return { status: 'insufficient_evidence', answer, clarification: null, citations: [] }
 }
 
-export function createMockApi({ queryStatus = 'answered', failures }: MockOptions = {}): AskPdfApi {
+export function createMockApi({ restoredSession, queryStatus = 'answered', failures }: MockOptions = {}): AskPdfApi {
   const sessions = new Map<string, MockSession>()
+  if (restoredSession) {
+    sessions.set(restoredSession.sessionToken, { expiresAt: Date.parse(restoredSession.expiresAt), uploads: new Map() })
+  }
   const queuedFailures = {
     startSession: [...(failures?.startSession ?? [])],
     ingest: [...(failures?.ingest ?? [])],
