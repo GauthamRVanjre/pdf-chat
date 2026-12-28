@@ -4,14 +4,14 @@ import { readPdfPages } from './pdf'
 
 export const DOCUMENT_UPLOAD_ACCEPT = '.pdf,.md,.markdown,.txt,application/pdf,text/markdown,text/plain'
 
-function getDocumentKind(file: File): IngestRequest['kind'] {
+export function getDocumentKind(file: File): IngestRequest['kind'] {
   if (/\.(md|markdown)$/i.test(file.name)) return 'markdown'
   if (/\.txt$/i.test(file.name)) return 'text'
   if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return 'pdf'
   throw new Error('Choose a PDF, Markdown, or TXT file.')
 }
 
-async function readTextFile(file: File): Promise<string> {
+export async function readTextFile(file: File): Promise<string> {
   const unreadable = 'This text file could not be read. Save it as UTF-8 and try again.'
   let content: string
   try {

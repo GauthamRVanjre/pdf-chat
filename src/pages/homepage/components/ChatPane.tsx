@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { MAX_QUESTION_LENGTH, type ApiResult, type Citation, type QueryRequest, type QueryResponse } from '../../../api/contracts'
+import { isInvalidSession, requestIssue, type RequestIssue } from '../requestIssue'
+import ExpiredSessionNotice from './ExpiredSessionNotice'
+import RetryButton from './RetryButton'
+
+const submitClass = 'min-h-11 rounded-md bg-accent-fill px-3 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50'
 
 type ChatPaneProps = {
   mobileActive: boolean
@@ -7,6 +12,9 @@ type ChatPaneProps = {
   restoring: boolean
   query: (request: QueryRequest) => Promise<ApiResult<QueryResponse>>
   onOpenCitation: (citation: Citation) => void
+  sessionExpired: boolean
+  restartingBlocked: boolean
+  onRestartSession: () => void
 }
 
 type Turn = { id: string; message: string; response: QueryResponse }
@@ -54,33 +62,35 @@ function ChatResponse({ response, onOpenCitation }: { response: QueryResponse; o
   )
 }
 
-export default function ChatPane({ mobileActive, hasDocuments, restoring, query, onOpenCitation }: ChatPaneProps) {
+export default function ChatPane({
+  mobileActive, hasDocuments, restoring, query, onOpenCitation, sessionExpired, restartingBlocked, onRestartSession,
+}: ChatPaneProps) {
   const conversationRef = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState('')
   const [turns, setTurns] = useState<Turn[]>([])
   const [clarification, setClarification] = useState<Clarification | null>(null)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
+  const [issue, setIssue] = useState<RequestIssue | null>(null)
   const prefix = clarification ? clarificationPrefix(clarification) : ''
   const remainingLength = Math.max(0, MAX_QUESTION_LENGTH - prefix.length)
   const composerDisabled = restoring || !hasDocuments || remainingLength === 0
+  const canSubmit = !composerDisabled && !sessionExpired && !pending && Boolean(draft.trim())
 
   useEffect(() => {
     const conversation = conversationRef.current
     if (conversation) conversation.scrollTop = conversation.scrollHeight
   }, [turns, pending, mobileActive])
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function submitQuestion() {
     const message = draft.trim()
-    if (!message || composerDisabled || pending || message.length > remainingLength) return
+    if (!canSubmit || message.length > remainingLength || (issue?.retryAt && Date.now() < issue.retryAt)) return
 
     setPending(true)
-    setError('')
+    setIssue(null)
     try {
       const result = await query({ question: prefix + message })
       if (!result.ok) {
-        setError(result.error.message)
+        if (!isInvalidSession(result)) setIssue(requestIssue(result))
         return
       }
       const turn = { id: crypto.randomUUID(), message, response: result.data }
@@ -90,10 +100,15 @@ export default function ChatPane({ mobileActive, hasDocuments, restoring, query,
         : null)
       setDraft('')
     } catch {
-      setError('The question could not be sent. Try again.')
+      setIssue({ message: 'The question could not be sent. Try again.', retryAt: Date.now() })
     } finally {
       setPending(false)
     }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void submitQuestion()
   }
 
   return (
@@ -142,7 +157,8 @@ export default function ChatPane({ mobileActive, hasDocuments, restoring, query,
         {restoring && <p className="text-muted-ink">Restoring uploaded documents…</p>}
         {!restoring && !hasDocuments && <p className="text-muted-ink">Upload a document to ask questions.</p>}
         {remainingLength === 0 && <p className="text-muted-ink">This thread reached the question limit. Start a new question.</p>}
-        {error && <p role="alert" className="wrap-anywhere text-muted-ink">{error}</p>}
+        {issue && <p role="alert" className="wrap-anywhere text-muted-ink">{issue.message}</p>}
+        {sessionExpired && <ExpiredSessionNotice busy={restartingBlocked || pending} onRestart={onRestartSession} />}
         <div className="flex flex-wrap items-center justify-end gap-2">
           {clarification && (
             <button
@@ -151,20 +167,27 @@ export default function ChatPane({ mobileActive, hasDocuments, restoring, query,
               onClick={() => {
                 setClarification(null)
                 setDraft('')
-                setError('')
+                setIssue((current) => current?.retryAt && Date.now() < current.retryAt ? current : null)
               }}
               className="min-h-11 rounded-md px-2 text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50"
             >
               Start a new question
             </button>
           )}
-          <button
-            type="submit"
-            disabled={composerDisabled || pending || !draft.trim()}
-            className="min-h-11 rounded-md bg-accent-fill px-3 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50"
-          >
-            {clarification ? 'Send reply' : 'Ask question'}
-          </button>
+          {issue?.retryAt != null && !sessionExpired ? (
+            <RetryButton
+              key={issue.retryAt}
+              retryAt={issue.retryAt}
+              label="Retry question"
+              className={submitClass}
+              disabled={!canSubmit}
+              onRetry={submitQuestion}
+            />
+          ) : (
+            <button type="submit" disabled={!canSubmit} className={submitClass}>
+              {clarification ? 'Send reply' : 'Ask question'}
+            </button>
+          )}
         </div>
       </form>
     </section>

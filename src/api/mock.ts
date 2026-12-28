@@ -2,6 +2,8 @@ import type { ApiFailure, AskPdfApi, Citation, QueryRequest, QueryResponse, Star
 import { MAX_QUESTION_LENGTH } from './contracts.ts'
 
 const SESSION_DURATION_MS = 60 * 60 * 1000
+const QUESTION_WINDOW_MS = 60 * 1000
+const QUESTIONS_PER_WINDOW = 5
 const MAX_MOCK_EXCERPT_LENGTH = 200
 const COMMON_QUESTION_WORDS = new Set(
   'about and are can could does explain for from how into me of on or original please question reply tell than that the their them there these they this was were what when where which who why will with would you your clarification'.split(' '),
@@ -31,6 +33,7 @@ type MockUpload = {
 type MockSession = {
   expiresAt: number
   uploads: Map<string, MockUpload>
+  questionWindow?: { endsAt: number; count: number }
 }
 
 function failure({ status, code, message, retryAfterSeconds }: MockError): ApiFailure {
@@ -127,6 +130,19 @@ export function createMockApi({ restoredSession, queryStatus, failures }: MockOp
       if (!request.question.trim() || request.question.length > MAX_QUESTION_LENGTH) {
         return failure({ status: 400, code: 'INVALID_INPUT', message: 'Send a question with 1 to 2,000 characters.' })
       }
+      const now = Date.now()
+      if (!session.questionWindow || session.questionWindow.endsAt <= now) {
+        session.questionWindow = { endsAt: now + QUESTION_WINDOW_MS, count: 0 }
+      }
+      if (session.questionWindow.count >= QUESTIONS_PER_WINDOW) {
+        return failure({
+          status: 429,
+          code: 'RATE_LIMITED',
+          message: 'Wait before asking another question.',
+          retryAfterSeconds: Math.ceil((session.questionWindow.endsAt - now) / 1000),
+        })
+      }
+      session.questionWindow.count++
       if (!session.uploads.size) {
         return { ok: true, data: insufficientEvidence('Upload a document before asking a question about it.') }
       }

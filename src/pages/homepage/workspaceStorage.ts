@@ -1,6 +1,7 @@
 import type { StartSessionResponse } from '../../api/contracts'
+import { usesMockApi } from '../../api/client'
 
-const SESSION_KEY = 'ask-pdf.session.v1'
+const SESSION_KEY = usesMockApi ? 'ask-pdf.session.v1' : 'ask-pdf.live-session.v1'
 const DATABASE_NAME = 'ask-pdf-workspace'
 const UPLOADS_STORE = 'uploads'
 const SESSION_INDEX = 'bySession'
@@ -32,6 +33,10 @@ export function readSavedSession(): StartSessionResponse | null {
 
 export function saveSession(session: StartSessionResponse) {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
+}
+
+export function clearSavedSession() {
+  sessionStorage.removeItem(SESSION_KEY)
 }
 
 function openDatabase(): Promise<IDBDatabase> {
