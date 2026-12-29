@@ -5,6 +5,7 @@ import type { useDocumentUploads } from '../useDocumentUploads'
 import ExpiredSessionNotice from './ExpiredSessionNotice'
 import PdfViewer from './PdfViewer'
 import RetryButton from './RetryButton'
+import WorkspaceProgress from './WorkspaceProgress'
 
 type PdfPaneProps = {
   mobileActive: boolean
@@ -24,15 +25,13 @@ export default function PdfPane({ mobileActive, uploads, selection, onSelectDocu
     <section
       id="pdf-pane"
       aria-labelledby="pdf-pane-title"
-      className={`flex min-w-0 flex-col ${mobileActive ? '' : 'max-lg:hidden'}`}
+      className={`flex min-h-0 min-w-0 flex-col overflow-hidden ${mobileActive ? '' : 'max-lg:hidden'}`}
     >
-      <header className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line bg-panel px-5 py-2">
-        <h2 id="pdf-pane-title" className="text-base font-semibold">{textDocument ? 'Document viewer' : 'PDF viewer'}</h2>
-      </header>
-      <div className="grid gap-2 border-b border-line bg-panel px-5 py-3">
-        <div className="flex flex-wrap items-end gap-3">
+      <div className="grid max-h-3/5 shrink-0 gap-2 overflow-y-auto border-b border-line bg-panel px-3 py-2 sm:px-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id="pdf-pane-title" className="w-full text-lg font-semibold sm:w-auto">{textDocument ? 'Document viewer' : 'PDF viewer'}</h2>
           <label className="grid min-w-0 max-w-full gap-1 text-muted-ink">
-            Document
+            <span className="sr-only">Document</span>
             <select
               value={selectedDocument?.documentId ?? ''}
               onChange={(event) => onSelectDocument(event.currentTarget.value)}
@@ -61,9 +60,10 @@ export default function PdfPane({ mobileActive, uploads, selection, onSelectDocu
             />
           </label>
         </div>
-        {restoring && <p role="status" className="text-muted-ink">Checking for saved uploads…</p>}
+        {restoring && <WorkspaceProgress>Checking for saved uploads…</WorkspaceProgress>}
         {storageWarning && <p role="alert" className="wrap-anywhere text-muted-ink">{storageWarning}</p>}
-        {status.state !== 'idle' && (
+        {status.state === 'uploading' && <WorkspaceProgress>{status.message}</WorkspaceProgress>}
+        {(status.state === 'error' || status.state === 'complete') && (
           <p role={status.state === 'error' ? 'alert' : 'status'} className="wrap-anywhere text-muted-ink">
             {status.message}
           </p>
@@ -83,8 +83,8 @@ export default function PdfPane({ mobileActive, uploads, selection, onSelectDocu
         )}
       </div>
       {textDocument ? (
-        <div className="grid min-h-96 flex-1 place-items-center p-4 sm:p-8">
-          <pre aria-label={textDocument.file.name} className="w-full min-w-0 max-w-3xl self-start rounded-md border border-line bg-panel p-4 font-mono whitespace-pre-wrap wrap-anywhere">
+        <div className="min-h-0 flex-1 overflow-auto overscroll-contain p-4 sm:p-8">
+          <pre aria-label={textDocument.file.name} className="mx-auto w-full min-w-0 max-w-3xl rounded-md border border-line bg-panel p-4 font-mono whitespace-pre-wrap wrap-anywhere">
             {textDocument.content}
           </pre>
         </div>
