@@ -2,6 +2,10 @@
 
 The suite has 20 labeled questions and three fictional, text-based PDF fixtures. Each line in `cases.jsonl` specifies the PDFs to upload, the question, the expected status, and any required facts and evidence. Page numbers count from the first physical PDF page, including covers and blank pages.
 
+## Recorded staging results
+
+The [staging report](staging-baseline.md) shows the actual verdict for each of the 20 cases and the reason for any failure or retry.
+
 ## Methodology
 
 The suite follows selected practices from the OpenAI developer guide. [OpenAI evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices)
@@ -21,9 +25,9 @@ node --env-file=.env.local evals/run.mjs evals/staging-results.local
 
 The runner extracts the fixture PDFs with PDF.js, sends their numbered pages to the live ingest endpoint, and submits the questions to the live query endpoint. It groups cases by their upload set and asks at most five questions per session. The optional output path defaults to `evals/results.local`. The JSON report records each response, its expected outcome, query latency, and request ID when available.
 
-Repeat `--case <id>` to rerun a subset. Use a separate output file to preserve the original results. See the [first staging baseline](staging-baseline.md) for the full case review.
+Repeat `--case <id>` to rerun a subset. Use a separate output file to preserve the original results.
 
-## Read the results
+## Interpret the runner output
 
 - **review** means the status, response shape, and citation checks passed. Grade against the outcome matching the returned status in `expected` or `acceptedAlternatives`. Compare the answer with that outcome's required facts, evidence, and rubric. Accept faithful paraphrases. For clarification, check that it asks for the right missing detail. For abstention, check that it declines without guessing.
 - **fail** means an automatic check failed. The runner explains the mismatch. Each citation must match an uploaded document and its physical page text. Every required page must be cited with its labeled evidence.

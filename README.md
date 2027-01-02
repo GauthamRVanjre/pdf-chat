@@ -4,7 +4,15 @@ Ask questions about uploaded PDFs and open the cited source pages.
 
 ## Evaluation
 
-The staging suite covers 20 questions across three fictional PDFs. The first run passed 16 of 20 cases. Three provider errors cleared on retry, and one case passed a targeted rerun after its rubric was revised.
+The staging API suite tested 20 questions across three fictional PDFs.
+
+| Stage | Result | What happened |
+| --- | ---: | --- |
+| Initial run | **16/20 passed** | Three requests returned HTTP 503. One answer missed the original clarification rubric. |
+| Retry of the three HTTP 503 cases | **3/3 passed** | Each passed on its next attempt. |
+| Case 15 rerun with the revised rubric | **1/1 passed** | The answer gave both correct room fees and cited the handbook. |
+
+All 20 cases eventually passed across those runs. Browser citation clicks were outside the scope of this API evaluation.
 
 - [Staging report](evals/staging-baseline.md) shows each case, its verdict, and what changed between runs.
 - [Eval methodology and runner](evals/README.md) explains how the suite was designed, scored, and run.
