@@ -2,18 +2,19 @@
 @source "./";
 
 @theme {
-  --color-workspace: #10131c;
-  --color-panel: #161b28;
-  --color-line: #31394e;
-  --color-ink: #f0f2fa;
-  --color-muted-ink: #b1b9cf;
+  --color-workspace: #0e1118;
+  --color-panel: #191e29;
+  --color-line: #343e50;
+  --color-ink: #eef2f8;
+  --color-muted-ink: #abb8cb;
   --color-paper: #fafaff;
   --color-paper-ink: #172033;
   --color-paper-muted: #4c5870;
   --color-paper-line: #d7d9ec;
-  --color-accent: #b2aaff;
-  --color-accent-fill: #6555cd;
-  --color-accent-soft: #292447;
+  --color-accent: #62cef8;
+  --color-accent-fill: #38bdf8;
+  --color-accent-soft: #162e40;
+  --color-on-accent: #081924;
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --text-display: 1.75rem;
   --text-display--line-height: 1.15;

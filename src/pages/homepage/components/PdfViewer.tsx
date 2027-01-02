@@ -3,6 +3,9 @@ import type { PDFDocumentLoadingTask, PDFPageProxy } from 'pdfjs-dist'
 import { PDF_RENDER_MARGIN } from '../constants'
 import { loadPdf } from '../pdf'
 import PdfPage from './PdfPage'
+import WorkspaceProgress from './WorkspaceProgress'
+
+const pageButtonClass = 'min-h-11 min-w-11 rounded-md border border-line bg-workspace text-ink hover:border-accent focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40'
 
 type PdfViewerProps = {
   source: string | File
@@ -99,25 +102,37 @@ export default function PdfViewer({ source, jump, mobileActive }: PdfViewerProps
     setPageNumber(Number(current?.dataset.pdfPage ?? 1))
   }
 
+  function goToPage(number: number) {
+    const viewport = viewportRef.current
+    const target = viewport?.querySelector<HTMLElement>(`[data-pdf-page="${number}"]`)
+    if (viewport && target) viewport.scrollTop = target.offsetTop
+  }
+
   if (!pages.length) {
     return (
-      <div className="grid min-h-56 flex-1 place-items-center p-4">
-        <p role="status" className="text-muted-ink">{loadFailed ? 'Could not open this PDF.' : 'Opening PDF…'}</p>
+      <div className="grid min-h-0 flex-1 place-items-center overflow-auto p-4">
+        {loadFailed ? <p role="alert">Could not open this PDF.</p> : <WorkspaceProgress>Opening PDF…</WorkspaceProgress>}
       </div>
     )
   }
 
   return (
-    <div className="min-w-0">
-      <p role="status" className="border-b border-line bg-panel px-5 py-2 text-right text-muted-ink tabular-nums">
-        Page {pageNumber} of {pages.length}
-      </p>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center justify-end gap-2 border-b border-line bg-panel px-3 py-1.5 sm:px-5">
+        <button type="button" aria-label="Previous page" disabled={pageNumber <= 1} className={pageButtonClass} onClick={() => goToPage(pageNumber - 1)}>
+          <span aria-hidden="true">‹</span>
+        </button>
+        <p role="status" className="text-sm text-muted-ink tabular-nums">Page {pageNumber} of {pages.length}</p>
+        <button type="button" aria-label="Next page" disabled={pageNumber >= pages.length} className={pageButtonClass} onClick={() => goToPage(pageNumber + 1)}>
+          <span aria-hidden="true">›</span>
+        </button>
+      </div>
       <div
         ref={viewportRef}
         role="region"
         tabIndex={0}
         aria-label="PDF pages"
-        className="h-[65svh] min-h-56 overflow-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+        className="min-h-0 flex-1 overflow-auto overscroll-contain [container-type:size] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
         onScroll={(event) => trackCurrentPage(event.currentTarget)}
       >
         <div className="relative flex flex-col items-center gap-4 p-4 sm:p-8">
@@ -125,7 +140,7 @@ export default function PdfViewer({ source, jump, mobileActive }: PdfViewerProps
             <div
               key={page.pageNumber}
               data-pdf-page={page.pageNumber}
-              className="w-full max-w-[38rem] last:min-h-[max(65svh,14rem)]"
+              className="w-full max-w-[38rem] last:min-h-[100cqh]"
             >
               <div style={{ aspectRatio }} className="overflow-hidden rounded-sm bg-paper shadow-xl shadow-black/20">
                 {visiblePages.has(page.pageNumber) && <PdfPage page={page} />}

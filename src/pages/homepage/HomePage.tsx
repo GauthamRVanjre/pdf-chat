@@ -61,9 +61,9 @@ export default function HomePage() {
   }
 
   return (
-    <div className="flex min-h-svh flex-col">
-      <header className="flex items-center gap-3 border-b border-line bg-panel px-5 py-3 sm:px-6">
-        <span className="grid size-9 place-items-center rounded-lg bg-accent-fill text-white">
+    <div className="flex h-dvh flex-col overflow-hidden">
+      <header className="flex shrink-0 items-center gap-2 border-b border-line bg-panel px-3 py-2 sm:px-5">
+        <span className="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent">
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -78,11 +78,12 @@ export default function HomePage() {
           </svg>
         </span>
         <h1 className="text-xl font-semibold tracking-tight">Ask PDF</h1>
+        <span className="ml-auto rounded-full border border-line px-2 py-1 text-xs text-muted-ink">No sign-in required</span>
       </header>
       <div
         role="group"
         aria-label="Workspace view"
-        className="grid grid-cols-2 gap-1 border-b border-line bg-panel px-5 py-2 lg:hidden"
+        className="grid shrink-0 grid-cols-2 gap-1 border-b border-line bg-panel px-5 py-2 lg:hidden"
       >
         {workspaceViews.map(({ id, label }) => (
           <button
@@ -99,7 +100,7 @@ export default function HomePage() {
       </div>
       <main
         ref={workspaceRef}
-        className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,var(--pdf-pane-width))_var(--divider-width)_minmax(0,1fr)]"
+        className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(0,var(--pdf-pane-width))_var(--divider-width)_minmax(0,1fr)]"
         style={paneStyle}
       >
         <PdfPane

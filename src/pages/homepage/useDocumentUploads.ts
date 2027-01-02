@@ -168,6 +168,7 @@ export function useDocumentUploads() {
         if (!job?.request) break
         const currentSession = activeSession.data
         const { file } = job
+        setStatus({ state: 'uploading', message: `Indexing ${file.name}…` })
         const result = await ingestDocument(client, currentSession.sessionToken, job.request, file)
         if (!result.ok) {
           setUploadFailure(result)
