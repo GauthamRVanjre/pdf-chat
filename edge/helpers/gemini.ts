@@ -7,28 +7,46 @@ const ANSWER_CANDIDATE = "gemini-3.5-flash-lite";
 const DIMENSIONS = 768;
 const EMBEDDING_BATCH_SIZE = 24;
 
+function errorCode(value: unknown): string | undefined {
+  return typeof value === "string" && /^[A-Z][A-Z0-9_]{0,79}$/.test(value) ? value : undefined;
+}
+
 async function call<T>(model: string, action: string, body: unknown): Promise<T> {
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) {
     throw new ApiError(503, "PROVIDER_NOT_CONFIGURED", "Gemini is not configured for this project.");
   }
+  let response: Response;
   try {
-    const response = await fetch(`${BASE_URL}/${model}:${action}`, {
+    response = await fetch(`${BASE_URL}/${model}:${action}`, {
       method: "POST",
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
       signal: AbortSignal.timeout(12_000),
       body: JSON.stringify(body),
     });
-    if (!response.ok) {
-      const code = response.status === 401 || response.status === 403 || response.status === 404
-        ? "PROVIDER_ACCESS_ERROR"
-        : "PROVIDER_UNAVAILABLE";
-      throw new ApiError(503, code, "Gemini could not complete the request. Try again.");
-    }
-    return await response.json() as T;
   } catch (error) {
-    if (error instanceof ApiError) throw error;
-    throw providerUnavailable();
+    throw providerUnavailable({
+      model, action, failure: error instanceof Error && error.name === "TimeoutError" ? "timeout" : "transport_error",
+    });
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as {
+      error?: { status?: unknown; details?: { reason?: unknown }[] };
+    } | null;
+    const details = body?.error?.details;
+    const reason = Array.isArray(details) ? details.map((detail) => errorCode(detail?.reason)).find(Boolean) : undefined;
+    const code = response.status === 401 || response.status === 403 || response.status === 404
+      ? "PROVIDER_ACCESS_ERROR"
+      : "PROVIDER_UNAVAILABLE";
+    throw new ApiError(503, code, "Gemini could not complete the request. Try again.", {}, {
+      model, action, failure: "http_error", httpStatus: response.status,
+      status: errorCode(body?.error?.status), reason,
+    });
+  }
+  try {
+    return await response.json() as T;
+  } catch {
+    throw providerUnavailable({ model, action, failure: "invalid_response_json", httpStatus: response.status });
   }
 }
 
@@ -100,6 +118,7 @@ const instructions = [
 export async function generateAnswer(question: string, chunks: ChunkRow[]): Promise<unknown> {
   const output = await call<{
     candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+    promptFeedback?: { blockReason?: string };
   }>(ANSWER_CANDIDATE, "generateContent", {
     systemInstruction: { parts: [{ text: instructions }] },
     contents: [{
@@ -117,11 +136,16 @@ export async function generateAnswer(question: string, chunks: ChunkRow[]): Prom
   const text = candidate?.content?.parts
     ?.filter((part) => !part.thought)
     .map((part) => part.text ?? "").join("");
-  if (candidate?.finishReason !== "STOP" || !text) throw providerUnavailable();
+  if (candidate?.finishReason !== "STOP" || !text) {
+    throw providerUnavailable({
+      model: ANSWER_CANDIDATE, action: "generateContent", failure: "incomplete_generation",
+      finishReason: errorCode(candidate?.finishReason), blockReason: errorCode(output.promptFeedback?.blockReason),
+    });
+  }
   try {
     return JSON.parse(text);
   } catch {
-    throw providerUnavailable();
+    throw providerUnavailable({ model: ANSWER_CANDIDATE, action: "generateContent", failure: "invalid_answer_json" });
   }
 }
 

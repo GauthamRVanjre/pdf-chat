@@ -17,6 +17,8 @@ type UploadResult =
   | { status: "new" | "invalid_session" | "conflict" }
   | { status: "stored"; chunkCount: number };
 
+type UploadPermit = UploadResult | { status: "rate_limited"; retryAfter: number };
+
 function uploadResponse(result: UploadResult, documentId: string): Response | undefined {
   if (result.status === "invalid_session") throw invalidSession();
   if (result.status === "conflict") {
@@ -42,11 +44,16 @@ export async function ingest(req: Request, ctx: Context): Promise<Response> {
     p_document_id: upload.documentId,
     p_payload_hash: await sha256(JSON.stringify(upload)),
   };
-  const existing = await ctx.stage("check_upload", () => rpc<UploadResult>("upload_status", identity));
-  const replay = uploadResponse(existing, upload.documentId);
+  const chunks = chunkUpload(upload);
+  const permit = await ctx.stage("take_upload", () => rpc<UploadPermit>("take_upload", identity));
+  if (permit.status === "rate_limited") {
+    throw new ApiError(429, "UPLOAD_RATE_LIMITED", "You can upload 2 documents per minute. Wait to retry this upload.", {
+      "Retry-After": String(permit.retryAfter),
+    });
+  }
+  const replay = uploadResponse(permit, upload.documentId);
   if (replay) return replay;
 
-  const chunks = chunkUpload(upload);
   const embeddings = await ctx.stage("embed_document", () =>
     embedDocuments(upload.filename, chunks.map((chunk) => chunk.content))
   );

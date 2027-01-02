@@ -8,6 +8,7 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly headers: Record<string, string> = {},
+    readonly providerError?: Record<string, string | number | undefined>,
   ) {
     super(message);
   }
@@ -19,8 +20,8 @@ export const invalidSession = () =>
 export const invalidInput = (message: string) =>
   new ApiError(400, "INVALID_INPUT", message);
 
-export const providerUnavailable = () =>
-  new ApiError(503, "PROVIDER_UNAVAILABLE", "Gemini is temporarily unavailable. Try again.");
+export const providerUnavailable = (providerError?: ApiError["providerError"]) =>
+  new ApiError(503, "PROVIDER_UNAVAILABLE", "Gemini is temporarily unavailable. Try again.", {}, providerError);
 
 export function serve(
   endpoint: string,
@@ -37,9 +38,9 @@ export function serve(
       "Cache-Control": "no-store",
       "X-Request-Id": requestId,
     };
-    const log = (stage: string, began: number, status: number | string) =>
+    const log = (stage: string, began: number, status: number | string, providerError?: ApiError["providerError"]) =>
       console.log(JSON.stringify({
-        requestId, endpoint, stage, status, durationMs: Math.round(performance.now() - began),
+        requestId, endpoint, stage, status, durationMs: Math.round(performance.now() - began), providerError,
       }));
     const ctx: Context = {
       async stage(name, work) {
@@ -49,7 +50,8 @@ export function serve(
           log(name, began, "ok");
           return result;
         } catch (error) {
-          log(name, began, error instanceof ApiError ? error.code : "failed");
+          if (error instanceof ApiError) log(name, began, error.code, error.providerError);
+          else log(name, began, "failed");
           throw error;
         }
       },
