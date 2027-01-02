@@ -4,6 +4,10 @@ Ask questions about uploaded PDFs and open the cited source pages.
 
 ## Evaluation
 
+See the [eval methodology and runner](evals/README.md) for how the suite was designed and scored.
+
+### Staging results (`development`)
+
 The staging API suite tested 20 questions across three fictional PDFs.
 
 | Stage | Result | What happened |
@@ -14,8 +18,11 @@ The staging API suite tested 20 questions across three fictional PDFs.
 
 All 20 cases eventually passed across those runs. Browser citation clicks were outside the scope of this API evaluation.
 
-- [Staging report](evals/staging-baseline.md) shows each case, its verdict, and what changed between runs.
-- [Eval methodology and runner](evals/README.md) explains how the suite was designed, scored, and run.
+The [full staging report](evals/staging-baseline.md) shows each case, its verdict, and what changed between runs.
+
+### Production results (`main`)
+
+Production evals are pending. The report will be added as `evals/production-results.md` after the production run.
 
 ## React + TypeScript + Vite
 
