@@ -20,7 +20,9 @@ The [full staging report](evals/staging-baseline.md) shows each case, its verdic
 
 ### Production results (`main`)
 
-Production evals are pending. The report will be added as `evals/production-results.md` after the production run.
+**19/20 passed on the first attempt** with uploads paced to respect the session limit. All 20 passed after one case recovered on retry from a Gemini HTTP 503. There were zero rubric failures and zero upload rate-limit errors in this run.
+
+The [full production report](evals/production-results.md) records the API verdicts and the separate browser citation checks.
 
 ### Eval file guide
 
