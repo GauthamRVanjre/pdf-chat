@@ -4,8 +4,6 @@ Ask questions about uploaded PDFs and open the cited source pages.
 
 ## Evaluation
 
-See the [eval methodology and runner](evals/README.md) for how the suite was designed and scored.
-
 ### Staging results (`development`)
 
 The staging API suite tested 20 questions across three fictional PDFs.
@@ -23,6 +21,22 @@ The [full staging report](evals/staging-baseline.md) shows each case, its verdic
 ### Production results (`main`)
 
 Production evals are pending. The report will be added as `evals/production-results.md` after the production run.
+
+### Eval file guide
+
+| File | What you'll find |
+| --- | --- |
+| [`evals/cases.jsonl`](evals/cases.jsonl) | The 20 prepared test cases, one per line. Each lists which PDFs to upload, the question, the expected outcome, and the required facts and citation pages where applicable. |
+| [`evals/staging-baseline.md`](evals/staging-baseline.md) | The verdict for every staging case, including first-attempt failures, retries, and the revised rubric for case 15. |
+| [`evals/run.mjs`](evals/run.mjs) | The Node.js runner that uploads extracted PDF pages, submits questions, and checks response statuses and source citations. |
+| [`evals/README.md`](evals/README.md) | How to run the suite, interpret the runner output, and review answers against the expected evidence. |
+| [Quick Start PDF](evals/fixtures/northbridge-quick-start.pdf) | A two-page fixture for basic questions, paraphrases, and answers that span pages. |
+| [Member Handbook PDF](evals/fixtures/northbridge-member-handbook.pdf) | A longer fixture with similar room policies and a blank page to test physical page numbering. |
+| [Billing Policy PDF](evals/fixtures/northbridge-billing-policy.pdf) | A fixture for refund rules, policy exceptions, and questions with missing evidence. |
+
+### OpenAI evaluation guidance
+
+We followed OpenAI's guidance by designing test cases around Ask PDF's actual tasks, defining expected outcomes before the run, and combining automated citation and status checks with human review of the answers. [OpenAI developer docs on evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices)
 
 ## React + TypeScript + Vite
 
