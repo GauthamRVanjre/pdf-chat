@@ -32,6 +32,46 @@ The billing policy explains when to request a refund. When asked how long an app
 
 On desktop, the viewer and Q&A panes resize with the pointer or keyboard. On mobile, switch between the viewer and Q&A. Scanned PDFs need a text layer before upload.
 
+## Architecture
+
+```mermaid
+sequenceDiagram
+    participant Browser as Browser (React and PDF.js)
+    participant Edge as Supabase Edge Functions
+    participant DB as Postgres and pgvector
+    participant Gemini as Gemini API
+
+    Note over Browser,DB: 1. Start an anonymous session
+    Browser->>Edge: POST start-session
+    Edge->>DB: Store a token hash and session expiry
+    Edge-->>Browser: Session token and expiry
+
+    Note over Browser,Gemini: 2. Index a document
+    Browser->>Edge: POST ingest with text and token
+    Edge->>Edge: Chunk text and retain page numbers
+    Edge->>Gemini: Embed the chunks
+    Gemini-->>Edge: Chunk vectors
+    Edge->>DB: Save chunks and vectors by session
+    Edge-->>Browser: Document ID and chunk count
+
+    Note over Browser,Gemini: 3. Ask a question
+    Browser->>Edge: POST user-query with question and token
+    Edge->>Gemini: Embed the question
+    Gemini-->>Edge: Question vector
+    Edge->>DB: Search vectors within session
+    DB-->>Edge: Matching chunks and sources
+    alt Matching chunks found
+        Edge->>Gemini: Send question and chunks to Gemini Flash
+        Gemini-->>Edge: Response and any cited chunk IDs
+        Edge->>Edge: Check cited IDs and resolve pages
+        Edge-->>Browser: Answer, clarification, or insufficient evidence
+    else No matching chunks
+        Edge-->>Browser: Insufficient evidence with no citations
+    end
+```
+
+PDF.js extracts page text in the browser. The original PDF stays in the browser for viewing. When a reader clicks a citation, the viewer opens the source by document ID and physical page number.
+
 ## Run locally
 
 Use Node.js 22.13 or later and npm. Copy [.env.example](.env.example) to `.env.local` in the repository root and choose an API mode.
