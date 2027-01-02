@@ -1,4 +1,15 @@
-# React + TypeScript + Vite
+# Ask PDF
+
+Ask questions about uploaded PDFs and open the cited source pages.
+
+## Evaluation
+
+The staging suite covers 20 questions across three fictional PDFs. The first run passed 16 of 20 cases. Three provider errors cleared on retry, and one case passed a targeted rerun after its rubric was revised.
+
+- [Staging report](evals/staging-baseline.md) shows each case, its verdict, and what changed between runs.
+- [Eval methodology and runner](evals/README.md) explains how the suite was designed, scored, and run.
+
+## React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
